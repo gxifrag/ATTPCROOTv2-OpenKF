@@ -84,7 +84,10 @@ std::unique_ptr<EventFit::AtFitterUKF> MakeHypothesis(const TString &name, int b
 } // namespace
 
 void fitUKF_a1975(TString fileName = "run_0116", Long64_t nEvents = -1, TString particles = "proton",
-                  Int_t bFieldSign = -1, Double_t bFieldMag = 2.85, Double_t gasDensity = 9.0e-5,
+                  Int_t bFieldSign = -1, Double_t bFieldMag = 2.85,
+                  // 3.308e-5 g/cm3 = H2 at 300 torr, 293 K, the a1975 gas (2026-11-26). Was 9.0e-5 ("H 1 bar",
+                  // inherited from a1954): 2.7x too much material. Scripts that pass 9.0e-5 explicitly are unchanged.
+                  Double_t gasDensity = 3.308e-5,
                   TString outSuffix = "", TString ioDir = "", Double_t measSigma = 2.0, Double_t momSigmaFrac = 0.3,
                   Int_t nIter = 1, Int_t minClusters = 10, TString outDir = "", Bool_t refTrack = false,
                   Double_t refInflation = 4.0)

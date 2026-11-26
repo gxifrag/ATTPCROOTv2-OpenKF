@@ -27,7 +27,10 @@ void unpackReco_a1975_UKF(TString fileName = "run_0116", Long64_t nEvents = 1000
    TStopwatch timer;
    timer.Start();
 
-   TString parameterFile = "ATTPC.a1954.par";
+   // a1975 par (2026-11-26). Was ATTPC.a1954.par: same drift velocity (1.30, NOT measured for a1975 H2),
+   // TBEntrance, ZPadPlane and fields, but a1954 gas (600 torr, 0.197 mg/cm3); the a1975 par has H2 at
+   // 300 torr (0.0331 mg/cm3). The reconstruction chain does not read the gas entries, so hits are unchanged.
+   TString parameterFile = "ATTPC.a1975_C16_sim.par";
    TString filepath = "/mnt/f/a1975/h5/"; // 16C+p raw HDF5 on the F: drive
    TString fileExt = ".h5";
    TString inputFile = filepath + fileName + fileExt;
@@ -38,7 +41,9 @@ void unpackReco_a1975_UKF(TString fileName = "run_0116", Long64_t nEvents = 1000
    gSystem->Setenv("GEOMPATH", geomDir.Data());
    TString outputFile = outDir + fileName + "_reco.root";
    TString digiParFile = dir + "/parameters/" + parameterFile;
-   TString geoManFile = dir + "/geometry/ATTPC_H1bar_geomanager.root";
+   // a1975 gas, H2 300 torr at room temperature (2026-11-26). Was ATTPC_H1bar (a1954, 1 bar), which is not
+   // even built in a fresh checkout. Only registered with SetGeomFile; it does not enter hit positions.
+   TString geoManFile = dir + "/geometry/ATTPC_H300torr_RT_geomanager.root";
 
    // Space-charge correction LUTs (a1954 maps, same detector/run period)
    TString zlutFile = dir + "/resources/corrections/a1954/zLUT.txt";
