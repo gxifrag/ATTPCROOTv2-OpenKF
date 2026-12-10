@@ -1,0 +1,54 @@
+# 2026-12-02 (DATA): copy of ATTPC.a1954.par, THREE CHANGES: TBEntrance 480 -> 499; GasPressure 600 -> 300 torr and
+# Density 0.197 -> 0.0331 mg/cm3 (the real a1975 H2 gas, as in the simulation par; only AtMCQMinimization reads them).
+# The a1975 H2 window is read ~19-29 TB later than 480 (trigger timing of a1975; the a1954 value was never updated),
+# so with 480 the whole 1000 mm chamber was reconstructed 40-60 mm low (window at z_lab ~ -60, pad plane at ~940).
+# 499 = pad-plane TB in ARRIVAL time (MultiFit SetReportT0; H2 runs 106/145/179: 17.3 / <=15 / 22.7, mean ~18.3)
+# + 1000 mm / (160 ns x 1.30 cm/us) = 480.8 TB. Valid for reconstructions with the arrival time (z from t0, not the
+# pulse maximum). Use the SAME value in data and simulation, so that both put the window and the pad plane at the
+# same TBs and the PSA gate (peak TB 20-500) removes the same region (first ~9 mm after the window).
+# Drift velocity 1.30 cm/us kept (elastic kinematics: 1.29-1.30 within 1-1.5%). Simulation log, 2 December.
+################################################################################
+# Parameters used throughout ATTPCROOT software
+# Format:
+# parameter_name:parameter_type(Int_t-integer, Double_t-double) parameter_value
+# AtDigiPar
+# Description of parameters
+################################################################################
+[AtDigiPar]
+PadPlaneX:Int_t                864   # mm
+PadPlaneZ:Int_t               1344   # mm
+PadSizeX:Int_t                   8   # mm
+PadSizeZ:Int_t                  12   # mm
+PadRows:Int_t                  108   #
+PadLayers:Int_t                112   #
+AnodeWirePlaneY:Double_t     -4.05   # mm
+GroundWirePlaneY:Double_t     -8.1   # mm
+GatingWirePlaneY:Double_t      -14   # mm
+EField:Double_t               5000   # V/m
+NumTbs:Int_t                   512
+SamplingRate:Int_t             6.0   #
+DriftVelocity:Double_t        1.30   # cm/us
+DriftLength:Double_t          1000   # mm //ATTPC : 1000 - Prototype : 500
+YDivider:Int_t                1000   # Full drift length will be divided by this number when finding cluster
+GasFile:Int_t                    2
+PadPlaneFile:Int_t               3
+PadShapeFile:Int_t               4   # might not be needed because the shape is simply rectangle
+BField:Double_t               2.85   # Tesla
+TiltAng:Double_t               0.0   # Degrees
+TB0:Int_t                       98   # Time Bucket reference for micromegas position (DEPRECATED)
+LorentzAngle:Double_t          0.0   # Lorentz Angle
+TBEntrance:Int_t               499   # Beam position at detector entrance in TB (2026-12-02: was 480; see header)
+ZPadPlane:Double_t          1000.0   # Position of the micromegas pad plane
+Density:Double_t            0.0331   # mg/cm3. H2 at 300 torr, 293 K (2026-12-02: was 0.197, the a1954 value; see header)
+ThetaPad:Double_t            110.9   # AT-TPC pad plane rotation
+ThetaRot:Double_t              0.0   # Second Lorentz Angle
+GasPressure:Double_t           300   # Gas pressure in torr (2026-12-02: was 600; see header)
+EIonize:Double_t            15.603   # Ionization energy of gas in eV
+Fano:Double_t                 0.24   # Fano factor of the gas
+CoefL:Double_t              0.0009   # Longitudal coefficient of diffusion [cm^2/us]
+CoefT:Double_t              0.0009   # Transverse coefficient of diffusion [cm^2/us]
+Gain:Double_t                10000   # Average gain of micromegas
+GETGain:Double_t              1000   # Gain of the GET electronics in fC
+PeakingTime:Int_t              720   # Electronic peaking time in ns
+MaxRange:Double_t            500.0   # Maximum range from Beam energy in mm
+################################################################################

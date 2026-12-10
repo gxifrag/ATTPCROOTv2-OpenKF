@@ -28,8 +28,10 @@ NPAR=${4:-4}
 STAGE=${5:-all}
 PAR_PD=${PAR_PD:-ATTPC.a1975_C16_sim.par}
 PAR_DT=${PAR_DT:-ATTPC.a1975_deuterium_dv1104_g35000.par}
+GEO_PD=${GEO_PD:-ATTPC_H300torr_RT.root}  # (p,d) Geant4 geometry; ATTPC_H300torr_RT_r280.root = gas to r 280 mm
+GEO_DT=${GEO_DT:-ATTPC_D300torr_v2.root}  # (d,t) Geant4 geometry; ATTPC_D300torr_r280.root = gas to r 280 mm
 case $STAGE in gen|reco|all) ;; *) echo "unknown stage $STAGE"; exit 1 ;; esac
-export STAGE PAR_PD PAR_DT
+export STAGE PAR_PD PAR_DT GEO_PD GEO_DT
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
@@ -52,13 +54,13 @@ job() {
   local W="$D/work/$J"
   local SIM="$W/${J}_sim.root" RECO="$W/${J}_reco_${PAR%.par}.root"
   if [ "$R" = pd ]; then
-    local M=$HERE/16C_pd GEN="C16_pd_sim.C($NEV,2.,178.,\"TGeant4\",-28.5,\"$SIM\",$EX,$SEED)"
+    local M=$HERE/16C_pd GEN="C16_pd_sim.C($NEV,2.,178.,\"TGeant4\",-28.5,\"$SIM\",$EX,$SEED,184.0,\"$GEO_PD\")"
     # Same chain as the a1975 H2 data reconstructed with MultiFit (run 0106, psa_cmp_2026-11-20):
     # MultiFit thr 20 / 0.72 us / 4 / 4, prominence off, TC 15 / 7.5, hole 30 mm. The (p,d) gain is
     # matched on that chain, so the grid must use it too. Traces are not persisted by this macro.
     local RMAC="run_reco_a1975_sim.C(\"$SIM\",\"$RECO\",\"$PAR\")" RDONE="sim reco done"
   else
-    local M=$HERE/16C_dt GEN="C16_dt_sim.C($NEV,2.,70.,\"TGeant4\",-28.5,\"$SIM\",$EX,$SEED)"
+    local M=$HERE/16C_dt GEN="C16_dt_sim.C($NEV,2.,70.,\"TGeant4\",-28.5,\"$SIM\",$EX,$SEED,184.17,\"$GEO_DT\")"
     local RMAC="run_reco_C16dt.C(\"$SIM\",\"$RECO\",\"$PAR\")" RDONE="(d,t) sim reco done"
   fi
   # The sim macros write ./data/attpcpar*.root and ./data/geofile_*.root relative to the cwd, so

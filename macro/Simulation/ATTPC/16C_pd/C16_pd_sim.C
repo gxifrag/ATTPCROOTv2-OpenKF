@@ -79,7 +79,10 @@ static bool checkPushedMasses(double Ebeam, double mBeamUsedMeV, const std::vect
 
 void C16_pd_sim(Int_t nEvents = 20000, Double_t thetaMinCM = 2.0, Double_t thetaMaxCM = 178.0,
                 TString mcEngine = "TGeant4", Double_t bFieldkG = -28.5, TString outFile = "./data/attpcsim.root",
-                Double_t resEx = 0.0, UInt_t seed = 0, Double_t Ebeam = 184.0) //192.0
+                Double_t resEx = 0.0, UInt_t seed = 0, Double_t Ebeam = 184.0, //192.0
+                // geometry: ATTPC_H300torr_RT_r280.root has the gas up to r 280 mm (data tracks reach ~267 mm); the default
+                // one stops tracks in the 250 mm steel wall (added 2026-11-28)
+                TString geoFile = "ATTPC_H300torr_RT.root")
 {
    // Parallel jobs with no seed produce byte-identical events, so "more statistics" would be the
    // same sample copied. seed = 0 keeps ROOT's time-based default; pass a distinct value per job.
@@ -106,7 +109,7 @@ void C16_pd_sim(Int_t nEvents = 20000, Double_t thetaMinCM = 2.0, Double_t theta
    run->AddModule(cave);
 
    FairDetector *ATTPC = new AtTpc("ATTPC", kTRUE);
-   ATTPC->SetGeometryFileName("ATTPC_H300torr_RT.root"); // H2 at 300 torr, rho = 3.308e-5 g/cm3 (293 K)
+   ATTPC->SetGeometryFileName(geoFile); // H2 at 300 torr, rho = 3.308e-5 g/cm3 (293 K)
    run->AddModule(ATTPC);
 
    // Field sign follows the a1954 lesson: generate in the DATA convention so that the sense of

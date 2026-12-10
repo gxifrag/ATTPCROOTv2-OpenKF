@@ -33,7 +33,18 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
                 // analysis does. catimaE0 > 0: T_beam(z) = CATIMA energy of 16C after z mm of gas from
                 // catimaE0 at z = 0 (density catimaRho), evaluated at the FITTED vertex z for the
                 // reconstructed Ex (as on data) and at the TRUE z for the true-kinematics Ex.
-                Double_t catimaE0 = -1, Double_t catimaRho = 3.308e-5)
+                Double_t catimaE0 = -1, Double_t catimaRho = 3.308e-5,
+                // PER-EVENT TREE (2026-11-27, Jie Q2). kTRUE: also write tree "ev" to outRoot with, per selected
+                // track, Ex (reconstructed, as above), ExT (true kinematics), tcm / tcmT (theta_cm from the
+                // reconstructed / true ejectile, same formula as the data analysis: pd_kine of
+                // fit_pd_definitive.C, fit_dt_definitive.C), ke, keT, th, thT [deg], zF, zT [mm]. To study the
+                // resolution per theta_cm slice. Default kFALSE: output unchanged.
+                Bool_t writeTree = kFALSE,
+                // BACK-EXTRAPOLATED KINEMATICS (2026-11-27). kTRUE: KE and theta from GetKinematicsXtr() (the fit
+                // transported back to the beam axis through the gas; only differs from the raw fit with material
+                // effects on), as cache_pd_run.C builds the data caches. The vertex is GetVertex() either way. Default
+                // kFALSE: GetKinematics(), output unchanged.
+                Bool_t useXtr = kFALSE)
 {
    gSystem->Load("libAtReconstruction.so");
    gSystem->Load("libAtSimulationData.so");
@@ -82,10 +93,14 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
 
    AtTools::AtELossCATIMA beamCat(catimaRho);
    beamCat.SetProjectile(16, 6, 16.0147);
-   beamCat.SetMaterial({std::make_tuple(1, 1, 1)});
+   // Gas atom: H (A=1) for (p,d), D (A=2) for (d,t). Before 2026-12-03 it was always H, which for the
+   // (d,t) D2 density (6.61e-5) doubled the beam energy loss (Z/A 1 instead of 0.5).
+   const int gasA = pd ? 1 : 2;
+   beamCat.SetMaterial({std::make_tuple(gasA, 1, 1)});
    const bool useCat = catimaE0 > 0;
    if (useCat)
-      printf("  Ebeam(z) from CATIMA: E0 %.3f MeV at z=0, density %.4g g/cm3\n", catimaE0, catimaRho);
+      printf("  Ebeam(z) from CATIMA: E0 %.3f MeV at z=0, gas %s, density %.4g g/cm3\n", catimaE0,
+             pd ? "H2" : "D2", catimaRho);
    auto tbAt = [&](double z) {
       if (!useCat)
          return (double)Ebeam;
@@ -98,6 +113,29 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
       return std::sqrt(std::max(E4 * E4 - p4sq, 0.0)) - mr;
    };
 
+   // theta_cm of the ejectile from lab (beam KE tb, ejectile KE ke, lab polar angle th [rad]), relativistic,
+   // exactly as pd_kine (fit_pd_definitive.C) and the (d,t) fit: returns NaN if unphysical.
+   auto om2 = [](double x, double y, double z) { return std::sqrt(std::max(0.0, x*x + y*y + z*z - 2*x*y - 2*y*z - 2*x*z)); };
+   auto tcmOf = [&](double tb, double ke, double th) {
+      const double m1 = mb, m2 = mt, m3 = me;
+      double E1 = tb + m1, E3 = ke + m3, s = m1*m1 + m2*m2 + 2*m2*E1, uu = m2*m2 + m3*m3 - 2*m2*E3;
+      double a = (std::cos(th)*om2(s, m1*m1, m2*m2)*om2(uu, m2*m2, m3*m3) - (s - m1*m1 - m2*m2)*(m2*m2 + m3*m3 - uu))/(2*m2*m2) + s + uu - m2*m2;
+      if (a < 0) return std::nan("");
+      double m4x = std::sqrt(a), E4 = E1 + m2 - E3, t = m2*m2 + m4x*m4x - 2*m2*E4;
+      double c = (s*s + s*(2*t - m1*m1 - m2*m2 - m3*m3 - m4x*m4x) + (m1*m1 - m2*m2)*(m3*m3 - m4x*m4x))
+                 / (om2(s, m1*m1, m2*m2)*om2(s, m3*m3, m4x*m4x));
+      if (!(std::fabs(c) <= 1)) return std::nan("");
+      return (TMath::Pi() - std::acos(c))*TMath::RadToDeg();
+   };
+   TTree *tEv = nullptr;
+   float vEx, vExT, vTcm, vTcmT, vKe, vKeT, vTh, vThT, vZF, vZT;
+   if (writeTree) {
+      tEv = new TTree("ev", "selected tracks: reconstructed and true");
+      tEv->SetDirectory(nullptr);
+      tEv->Branch("ex", &vEx); tEv->Branch("exT", &vExT); tEv->Branch("tcm", &vTcm); tEv->Branch("tcmT", &vTcmT);
+      tEv->Branch("ke", &vKe); tEv->Branch("keT", &vKeT); tEv->Branch("th", &vTh); tEv->Branch("thT", &vThT);
+      tEv->Branch("zF", &vZF); tEv->Branch("zT", &vZT);
+   }
    auto hEx = new TH1D("hEx", Form("%s Ex = %.3f MeV;E_{x}^{rec} - E_{x}^{gen} [MeV];tracks", reac.Data(), resEx), 400,
                        -8, 8);
    auto hExT = new TH1D("hExT", "Ex from TRUE KE/angle at fixed Ebeam - Ex gen;[MeV];tracks", 400, -8, 8);
@@ -140,7 +178,7 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
       for (auto &ft : e->GetFittedTracks()) {
          if (!ft)
             continue;
-         double d = std::fabs(ft->GetKinematics().theta - thT);
+         double d = std::fabs((useXtr ? ft->GetKinematicsXtr() : ft->GetKinematics()).theta - thT);
          if (d < bestD) {
             bestD = d;
             best = ft.get();
@@ -151,7 +189,8 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
       ++nFit;
       const auto &m = best->GetTrackMetadata();
       double ndf = m ? m->GetNdf() : 0, c2 = m ? m->GetChi2() : 0;
-      double ke = best->GetKinematics().kineticEnergy, th = best->GetKinematics().theta;
+      const auto &kin = useXtr ? best->GetKinematicsXtr() : best->GetKinematics();
+      double ke = kin.kineticEnergy, th = kin.theta;
       double zF = best->GetVertex(0).Z(), thDeg = th * TMath::RadToDeg();
       hZ->Fill(zT, zF);
       if (!(ndf > 0 && c2 / ndf < chi2Max))
@@ -165,6 +204,11 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
       hKE->Fill(keT, ke - keT);
       hTh->Fill((th - thT) * TMath::RadToDeg());
       hExTh->Fill(thDeg, ex - resEx);
+      if (tEv) {
+         vEx = ex; vExT = exOfT(tbAt(zT), keT, thT); vTcm = tcmOf(tbAt(zF), ke, th); vTcmT = tcmOf(tbAt(zT), keT, thT);
+         vKe = ke; vKeT = keT; vTh = thDeg; vThT = thT * TMath::RadToDeg(); vZF = zF; vZT = zT;
+         tEv->Fill();
+      }
    }
 
    // iterated core gaussian
@@ -225,5 +269,10 @@ void res_ex_C16(TString simFile, TString fitFile, TString reac = "pd", Double_t 
       TParameter<double>("sigmaErr", esg).Write();
       TParameter<double>("bias", mu).Write();
       TParameter<double>("Ebeam", Ebeam).Write();
+      TParameter<double>("catimaE0", catimaE0).Write();
+      if (tEv) {
+         tEv->SetDirectory(&fo);
+         tEv->Write("ev");
+      }
    }
 }

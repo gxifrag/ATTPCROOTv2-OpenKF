@@ -79,8 +79,9 @@ void TRelativisticKinematics::Kinematics()
    double t_cm = e_cm - wm3 - wm4; // Kinetic energy of CM subtract the masses
                                    // cout<<e<<endl;
 
-   std::cout << " Beam energy in lab (e) : " << eb << " Kinetic energy (tb) : " << tb << " Mass (wm1) : " << wm1
-             << " momemtum (pb) : " << pb << "\n";
+   // Printed once per theta_CM step (1801 times per Mainrel call): silenced.
+   // std::cout << " Beam energy in lab (e) : " << eb << " Kinetic energy (tb) : " << tb << " Mass (wm1) : " << wm1
+   //           << " momemtum (pb) : " << pb << "\n";
 
    if (t_cm < 0.0) {
       cout << "No solution!";

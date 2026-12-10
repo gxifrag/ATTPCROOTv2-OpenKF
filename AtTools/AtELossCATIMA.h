@@ -74,6 +74,11 @@ public:
 
 private:
    void WarmUp(); ///< prime catima's stopping-power cache deterministically
+   /// Stopping power (electronic + nuclear) in MeV/(g/cm^2) at kinetic energy `energy` (MeV), from catima's
+   /// formula (catima::dedx), NOT from the range spline catima stores in its global cache. That stored spline can
+   /// come out corrupted inside a full reconstruction/fit process (catima::calculate then returns NaN for every
+   /// energy while the formula is fine). Returns 0 for a non-finite or non-positive energy.
+   double DedxMassic(double energy) const;
 
 public:
 

@@ -25,17 +25,22 @@ double AtELossCATIMA::GetdEdx(double energy) const
       return 0;
    }
 
-   // catima::calculate segfaults on non-finite or non-positive kinetic energy
-   // (it interpolates a stopping-power table that assumes T > 0). The UKF
-   // state can transiently take KE ≤ 0 or NaN when the particle is near rest
-   // during integration — return 0 (no further energy loss) instead of
-   // letting catima crash the process.
+   // The UKF state can transiently take KE <= 0 or NaN when the particle is near rest during integration:
+   // DedxMassic returns 0 then (no further energy loss).
+   double dEdx = DedxMassic(energy) * fDensity; // MeV/cm
+   return dEdx / 10.0;                          // convert to MeV/mm
+}
+
+double AtELossCATIMA::DedxMassic(double energy) const
+{
+   if (fProjectile == nullptr || fMaterial == nullptr || fProjectileMassAmu <= 0)
+      return 0;
    if (!std::isfinite(energy) || energy <= 0)
       return 0;
-
-   catima::Result result = catima::calculate(*fProjectile, *fMaterial, energy / fProjectileMassAmu, fConfig);
-   double dEdx = result.dEdxi * fDensity; // MeV/cm
-   return dEdx / 10.0;                    // convert to MeV/mm
+   catima::Projectile p = *fProjectile;
+   p.T = energy / fProjectileMassAmu;
+   const double dedx = catima::dedx(p, *fMaterial, fConfig); // MeV/(g/cm^2), electronic + nuclear
+   return std::isfinite(dedx) && dedx > 0 ? dedx : 0;
 }
 
 double AtELossCATIMA::GetRange(double energyIni, double energyFin) const
@@ -48,15 +53,18 @@ double AtELossCATIMA::GetRange(double energyIni, double energyFin) const
 
    if (energyFin == 0) {
       fProjectile->T = energyIni / fProjectileMassAmu;
-      return catima::range(*fProjectile, *fMaterial, fConfig) / fDensity * 10.;
+      const double r = catima::range(*fProjectile, *fMaterial, fConfig) / fDensity * 10.;
+      if (std::isfinite(r))
+         return r;
+      // catima::range uses the cached range spline, which can be corrupted (see DedxMassic): step instead.
    }
 
    double remainingEnergy{energyIni};
    double range{0};
    while (remainingEnergy > energyFin) {
-      catima::Result result =
-         catima::calculate(*fProjectile, *fMaterial, remainingEnergy / fProjectileMassAmu, fConfig);
-      double dEdx = result.dEdxi * fDensity;
+      double dEdx = DedxMassic(remainingEnergy) * fDensity;
+      if (dEdx <= 0)
+         break;
       double DE = dEdx * fRangeStepSize / 10.;
 
       if (remainingEnergy - energyFin > DE) {
@@ -76,9 +84,9 @@ double AtELossCATIMA::GetEnergy(double energyIni, double distance) const
    double remainingEnergy{energyIni};
    double range{0};
    while (range < distance) {
-      catima::Result result =
-         catima::calculate(*fProjectile, *fMaterial, remainingEnergy / fProjectileMassAmu, fConfig);
-      double dEdx = result.dEdxi * fDensity;
+      if (!(remainingEnergy > 0))
+         return 0; // stopped within the distance (also catches a NaN input)
+      double dEdx = DedxMassic(remainingEnergy) * fDensity;
       double DE{};
 
       if (range + fRangeStepSize < distance) {
@@ -93,7 +101,7 @@ double AtELossCATIMA::GetEnergy(double energyIni, double distance) const
       }
    }
 
-   return remainingEnergy;
+   return remainingEnergy > 0 ? remainingEnergy : 0;
 }
 double AtELossCATIMA::GetRangeVariance(double energy) const
 {
@@ -147,8 +155,9 @@ double AtELossCATIMA::GetdEdxStragglingCATIMA(double energy, double intDistance)
       LOG(error) << "Projectile or material not set. dEdx straggling is 0.";
       return 0;
    }
-   catima::Result result = catima::calculate(*fProjectile, *fMaterial, energy / fProjectileMassAmu);
-   double dEdxi = result.dEdxi; // MeV/(g/cm^2)
+   double dEdxi = DedxMassic(energy); // MeV/(g/cm^2)
+   if (dEdxi <= 0)
+      return 0;
 
    intDistance *= 10 * fDensity; // Convert to g/cm^2.
 
@@ -175,9 +184,9 @@ AtELossCATIMA::GetBraggCurve(double energy, double rangeStepSize, double totalFr
    double range{};
    while (remainingEnergy / energy > totalFractionELoss) {
 
-      catima::Result result =
-         catima::calculate(*fProjectile, *fMaterial, remainingEnergy / fProjectileMassAmu, fConfig);
-      double dEdx = result.dEdxi * fDensity;                    // MeV/cm
+      double dEdx = DedxMassic(remainingEnergy) * fDensity;     // MeV/cm
+      if (dEdx <= 0)
+         break;
       braggCurve.push_back(std::make_pair(dEdx / 10.0, range)); // store in MeV/mm
 
       double DE = dEdx * rangeStepSize / 10.;
@@ -209,6 +218,8 @@ void AtELossCATIMA::WarmUp()
    // the cache initialisation can produce NaN tables — every subsequent
    // calculate() then returns NaN for any input. Forcing an early call
    // here on a known-good T=10 MeV/u primes the cache deterministically.
+   // (2026-12: this did not prevent it. dE/dx, energy loss and Bragg curves now use DedxMassic, which does not
+   // touch the cache; only catima::range and the straggling/variance functions still read it.)
    if (fProjectile != nullptr && fMaterial != nullptr && fProjectileMassAmu > 0)
       (void)catima::calculate(*fProjectile, *fMaterial, 10.0);
 }

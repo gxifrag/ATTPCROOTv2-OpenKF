@@ -40,6 +40,10 @@ protected:
    int fNumTbs{512};          //! Number of time buckers
    int fTBEntrance = 0;       //! Window location in timebuckets (from config)
    int fTBPadPlane = 0;       //! Pad plane location in TBs (calculated from DriftVelocity, TBEntrance, ZPadPlane
+   /// Same, NOT truncated to an integer. Used for the arrival time of the electrons: the int above truncates, e.g.
+   /// -0.77 -> 0 for TBEntrance 480 at 1.30 cm/us, which delays every charge by 0.77 TB (1.6 mm of drift) with respect
+   /// to the z the PSA reconstructs with the same par file. fTBPadPlane is kept for the bin bookkeeping of AtPulseLine.
+   double fTBPadPlaneExact = 0; //!
 
    ResponseFunc fResponse; //! Response function of the electronics
    bool fUseFastGain = true;

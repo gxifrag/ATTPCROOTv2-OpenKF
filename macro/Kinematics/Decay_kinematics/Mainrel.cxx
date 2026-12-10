@@ -25,11 +25,15 @@ Double_t read_ame03(int Zin, int Ain, char *El);
 
 using namespace std;
 
-int Mainrel()
+// Optional arguments (defaults reproduce the old hardcoded behaviour):
+//   A2,Z2 target; A4,Z4 light ejectile ("recoil" below); ex3 excitation energy of the heavy residue (MeV);
+//   tbMeV beam kinetic energy in MeV (<= 0: use tbt * m1 with tbt = 11.0); outFile output text file.
+int Mainrel(int A2in = 1, int Z2in = 1, int A4in = 2, int Z4in = 1, double ex3in = 0.0, double tbMeV = -1,
+            TString outFile = "Kine.txt")
 {
 
    std::ofstream kineStr;
-   kineStr.open("Kine.txt");
+   kineStr.open(outFile.Data());
 
    Int_t a = 1;
    int A1 = 16.; // mass0 of the incident particle
@@ -40,8 +44,8 @@ int Mainrel()
 
    // cout<<El1<<endl;
 
-   int A2 = 1.; // mass0 of the target
-   int Z2 = 1.; // charge of the target
+   int A2 = A2in; // mass0 of the target
+   int Z2 = Z2in; // charge of the target
    char *El2 = new char[2];
 
    // double m2=2.0141;
@@ -56,8 +60,8 @@ int Mainrel()
 
    // cout<<El3<<endl;
 
-   int A4 = 2; // mass0 of the recoil
-   int Z4 = 1; // charge of the recoil
+   int A4 = A4in; // mass0 of the recoil
+   int Z4 = Z4in; // charge of the recoil
    char *El4 = new char[2];
 
    // double m4=1.007825;
@@ -74,7 +78,7 @@ int Mainrel()
 
    double ex1 = 0;    // excitation energy of the incident particle
    double ex2 = 0;    // excitation energy of the target
-   double ex3 = 0.0;  // excitation energy of the scattered particle
+   double ex3 = ex3in; // excitation energy of the scattered particle
    double ex4 = 0.0;  // excitation energy of the recoil
 
    double tbt = 11.0; // incident energy (total Lab energy in MeV)
@@ -110,7 +114,10 @@ int Mainrel()
    // double md1=read_ame03(ZD1,AD1,ElD1);
    // double md2=read_ame03(ZD2,AD2,ElD2);
 
+   if (tbMeV > 0)
+      tbt = tbMeV / m1; // keeps the plot titles consistent
    double tb = tbt * m1;
+   std::cout << " Tbeam " << tb << " MeV -> " << outFile << "\n";
    Double_t ThetaCM[20000];
    Double_t Energyr[20000];
    Double_t Angler[20000];

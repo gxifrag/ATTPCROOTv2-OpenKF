@@ -36,7 +36,8 @@ AtPulse::AtPulse(AtMapPtr map, ResponseFunc response) : fMap(map), fResponse(res
 AtPulse::AtPulse(const AtPulse &other)
    : fMap(other.fMap), fEventID(other.fEventID), fGain(other.fGain), fLowGainFactor(other.fLowGainFactor),
      fGETGain(other.fGETGain), fPeakingTime(other.fPeakingTime), fTBTime(other.fTBTime), fNumTbs(other.fNumTbs),
-     fTBEntrance(other.fTBEntrance), fTBPadPlane(other.fTBPadPlane), fResponse(other.fResponse),
+     fTBEntrance(other.fTBEntrance), fTBPadPlane(other.fTBPadPlane), fTBPadPlaneExact(other.fTBPadPlaneExact),
+     fResponse(other.fResponse),
      fUseFastGain(other.fUseFastGain), fNoiseSigma(other.fNoiseSigma), fNoiseAllPads(other.fNoiseAllPads),
      fNoiseKeepThreshold(other.fNoiseKeepThreshold), fSaveCharge(other.fSaveCharge),
      fDoConvolution(other.fDoConvolution), fADCCeiling(other.fADCCeiling), fAvgGainDeviation(other.fAvgGainDeviation)
@@ -180,7 +181,8 @@ void AtPulse::SetParameters(const AtDigiPar *fPar)
    fTBTime = fPar->GetTBTime() / 1000.;              // in us
 
    fTBEntrance = fPar->GetTBEntrance();
-   fTBPadPlane = fTBEntrance - fPar->GetZPadPlane() / 10. / fTBTime / fPar->GetDriftVelocity();
+   fTBPadPlaneExact = fTBEntrance - fPar->GetZPadPlane() / 10. / fTBTime / fPar->GetDriftVelocity();
+   fTBPadPlane = fTBPadPlaneExact; // truncated, as before (bin bookkeeping only)
 
    fGainFunc = std::make_unique<TF1>(
       "gain", "pow([1]+1,[1]+1)/ROOT::Math::tgamma([1]+1)*pow((x/[0]),[1])*exp(-([1]+1)*(x/[0]))", 0,
@@ -199,7 +201,7 @@ void AtPulse::SetParameters(const AtDigiPar *fPar)
    LOG(info) << "Peaking time: " << fPeakingTime;
    LOG(info) << "TB Time: " << fTBTime;
    LOG(info) << "TB entrance: " << fTBEntrance;
-   LOG(info) << "TB Pad Plane: " << fTBPadPlane;
+   LOG(info) << "TB Pad Plane: " << fTBPadPlaneExact << " (integer " << fTBPadPlane << ")";
 
    // Create all of the historgrmas
    fPadCharge.resize(fMap->GetNumPads());
@@ -225,7 +227,7 @@ bool AtPulse::AssignElectronsToPad(AtSimulatedPoint *point)
       return false;
 
    auto coord = point->GetPosition();
-   auto eTime = coord.z() + fTBPadPlane * fTBTime; // us
+   auto eTime = coord.z() + fTBPadPlaneExact * fTBTime; // us (exact pad-plane TB, not the truncated int)
    auto charge = point->GetCharge();               // number of electrons
    auto pos = XYPoint(coord.X(), coord.Y());
 

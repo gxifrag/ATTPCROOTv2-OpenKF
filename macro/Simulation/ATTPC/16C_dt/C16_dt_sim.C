@@ -88,7 +88,10 @@ static bool checkPushedMasses(double Ebeam, double mBeamUsedMeV, const std::vect
 
 void C16_dt_sim(Int_t nEvents = 2000, Double_t thetaMinCM = 2.0, Double_t thetaMaxCM = 178.0,
                 TString mcEngine = "TGeant4", Double_t bFieldkG = -28.5, TString outFile = "./data/attpcsim_dt.root",
-                Double_t resEx = 0.0, UInt_t seed = 0, Double_t Ebeam = 184.17)
+                Double_t resEx = 0.0, UInt_t seed = 0, Double_t Ebeam = 184.17,
+                // geometry: ATTPC_D300torr_r280.root has the gas up to r 280 mm (data tracks reach ~267 mm); the default
+                // one stops tracks in the 250 mm steel wall (added 2026-11-28)
+                TString geoFile = "ATTPC_D300torr_v2.root")
 {
    // Parallel jobs with no seed produce byte-identical events, so "more statistics" would be the
    // same sample copied. seed = 0 keeps ROOT's time-based default; pass a distinct value per job.
@@ -119,7 +122,7 @@ void C16_dt_sim(Int_t nEvents = 2000, Double_t thetaMinCM = 2.0, Double_t thetaM
    // parameter file declares 6.61e-5 (293 K). The 0.7 % difference is left alone deliberately --
    // changing media.geo is dangerous (appending past Ar90CF4_250mbar hangs FairGeoMedia) and a
    // 0.7 % density error is far below the systematics this acceptance carries.
-   ATTPC->SetGeometryFileName("ATTPC_D300torr_v2.root");
+   ATTPC->SetGeometryFileName(geoFile);
    run->AddModule(ATTPC);
 
    // Field sign follows the a1954 lesson: generate in the DATA convention so the sense of rotation

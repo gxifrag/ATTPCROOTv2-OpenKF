@@ -1,14 +1,15 @@
-void run_eve(TString InputDataFileName = "./C16_dd_data/run_0011")
+// unpackDir: folder of the reco file. Run 106 without the 159 hot pads (4 Dec 2026):
+//   root -l 'run_eve.C("run_0106_reco","/home/georgina/Research/PhD/a1975_analysis_KF/pp/outputs/checks/hot_pads_test/noHot/")'
+void run_eve(TString InputDataFileName = "run_0106_reco",
+             TString unpackDir = "/home/georgina/Research/PhD/a1975_analysis_KF/pp/outputs/checks/zedges/raw/")
 {
-
-   TString InputDataFile = InputDataFileName + ".root";
+   TString InputDataFile = unpackDir + InputDataFileName + ".root";
 
    TString OutputDataFile = InputDataFileName + ".reco_display.root";
-   TString unpackDir = "/macro/Unpack_HDF5/a1975/C16_dd_data/";
 
    TString dir = getenv("VMCWORKDIR");
-   TString geoFile = "ATTPC_H1bar_geomanager.root";
-   TString mapFile = "e12014_pad_mapping.xml";
+   TString geoFile = "ATTPC_H300torr_RT_geomanager.root";
+   TString mapFile = "ANL2023.xml";
 
    TString InputDataPath = InputDataFile;
    TString OutputDataPath = OutputDataFile;
