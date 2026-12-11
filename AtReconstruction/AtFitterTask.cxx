@@ -111,6 +111,12 @@ void AtFitterTask::SetParContainers()
 
 void AtFitterTask::Exec(Option_t *option)
 {
+   // Clear the output FIRST. If the event has no pattern event and we returned before clearing, the
+   // output arrays would still hold the previous event's fit, and FairRoot would write that copy again
+   // for this event (seen as duplicated tracks in events left without hits once noisy pads are inhibited).
+   fTrackingEventArray.Delete();
+   fFitMetadataArray.Delete();
+
    if (fPatternEventArray->GetEntriesFast() == 0)
       return;
 
@@ -123,9 +129,6 @@ void AtFitterTask::Exec(Option_t *option)
    AtEvent *event = nullptr;
    if (fEventArray)
       event = dynamic_cast<AtEvent *>(fEventArray->At(0));
-
-   fTrackingEventArray.Delete();
-   fFitMetadataArray.Delete();
 
    auto trackingEvent = dynamic_cast<AtTrackingEvent *>(fTrackingEventArray.ConstructedAt(0));
    auto fitMetadata = dynamic_cast<AtFitMetadata *>(fFitMetadataArray.ConstructedAt(0));
